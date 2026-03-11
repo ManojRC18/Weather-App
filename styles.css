@@ -1,0 +1,37 @@
+*, *::before, *::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 50%, #0f172a 100%);
+    background-attachment: fixed;
+    color: #fff;
+    overflow-x: hidden;
+}
+
+/* Weather based background */
+body.weather-clear {
+    background: linear-gradient(135deg, #0c4a6e 0%, #0284c7 40%, #38bdf8 100%);
+}
+body.weather-clouds {
+    background: linear-gradient(135deg, #1e293b 0%, #475569 50%, #64748b 100%);
+}
+body.weather-rain,
+body.weather-drizzle {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 40%, #334155 100%);
+}
+body.weather-thunderstorm {
+    background: linear-gradient(135deg, #0f0f1a 0%, #1a1a3e 40%, #2d1b4e 100%);
+}
+body.weather-snow {
+    background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 50%, #94a3b8 100%);
+}
+body.weather-snow .text-white { color: #1e293b; }
+body.weather-mist,
+body.weather-haze,
+body.weather-fog {
+    background: linear-gradient(135deg, #334155 0%, #64748b 50%, #94a3b8 100%);
+}
