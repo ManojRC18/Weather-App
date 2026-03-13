@@ -134,3 +134,173 @@ function validateCityInput() {
 async function fetchWeatherData(query) {
     let url = baseUrl + "/forecast.json?key=" + apiKey + "&q=" + encodeURIComponent(query) + "&days=6&aqi=no&alerts=no";
 
+    let response = await fetch(url);
+
+    if (!response.ok) {
+        // if API fails then get error message
+        let errorData = null;
+        try {
+            errorData = await response.json();
+        } catch (e) {
+            // couldn't parse error response
+        }
+
+        if (response.status === 400 || (errorData && errorData.error && errorData.error.code === 1006)) {
+            throw new Error('City "' + query + '" not found. Please check the spelling and try again.');
+        } else if (response.status === 401 || response.status === 403) {
+            throw new Error("Invalid API key. Please get a free key from weatherapi.com.");
+        } else if (response.status === 429) {
+            throw new Error("Too many requests. Please wait a moment and try again.");
+        } else {
+            throw new Error("Failed to fetch weather data. Please try again later.");
+        }
+    }
+
+    let data = await response.json();
+    return data;
+}
+
+
+// Loader functionality
+function setLoading(isLoading) {
+    if (isLoading) {
+        loadingEl.classList.remove("hidden");
+        weatherContent.classList.add("hidden");
+        welcomeState.classList.add("hidden");
+    } else {
+        loadingEl.classList.add("hidden");
+    }
+}
+
+
+// To display current whether for searched city 
+function displayCurrentWeather(data) {
+    savedWeatherData = data;
+
+    // get location and current weather from response
+    let location = data.location;
+    let current = data.current;
+
+    // show city name and country
+    currentCity.textContent = location.name + ", " + location.country;
+
+    // show todays date and time
+    let now = new Date();
+    let dateOptions = { weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" };
+    currentDate.textContent = now.toLocaleDateString("en-US", dateOptions);
+
+    // weather icon 
+    currentIcon.src = "https:" + current.condition.icon;
+    currentIcon.alt = current.condition.text;
+
+    // show temperature based on selected unit(c/F)
+    if (currentUnit === "C") {
+        currentTemp.textContent = Math.round(current.temp_c);
+        currentUnitEl.textContent = "Â°C";
+    } else {
+        currentTemp.textContent = Math.round(current.temp_f);
+        currentUnitEl.textContent = "Â°F";
+    }
+
+    // weather description
+    currentDescription.textContent = current.condition.text;
+
+    // show details like humidity, wind, pressure
+    if (currentUnit === "C") {
+        feelsLike.textContent = Math.round(current.feelslike_c) + "Â°C";
+    } else {
+        feelsLike.textContent = Math.round(current.feelslike_f) + "Â°F";
+    }
+    humidityEl.textContent = current.humidity + "%";
+    windSpeed.textContent = current.wind_kph + " km/h";
+    pressureEl.textContent = current.pressure_mb + " hPa";
+
+    // we have received weather data so hide welcome message and show weather data
+    weatherContent.classList.remove("hidden");
+    welcomeState.classList.add("hidden");
+
+    // change background color based on weather
+    changeBackground(current.condition.text.toLowerCase());
+
+    // check if temperature is very hot or cold
+    checkExtremeTemp(current.temp_c);
+}
+
+
+// cards to display 5-days weaher
+function displayForecast(data) {
+    forecastCards.innerHTML = "";
+
+    // skip today and show next 5 days weather
+    let forecastDays = data.forecast.forecastday.slice(1, 6);
+
+    for (let i = 0; i < forecastDays.length; i++) {
+        let dayData = forecastDays[i];
+        let date = new Date(dayData.date);
+        let dayName = date.toLocaleDateString("en-US", { weekday: "short" });
+        let dateStr = date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+        let iconUrl = "https:" + dayData.day.condition.icon;
+        let temp = Math.round(dayData.day.avgtemp_c);
+        let wind = dayData.day.maxwind_kph;
+        let humid = dayData.day.avghumidity;
+
+        // card element
+        let card = document.createElement("div");
+        card.className = "forecast-card";
+        card.innerHTML =
+            '<p class="day-name">' + dayName + '</p>' +
+            '<p class="date-text">' + dateStr + '</p>' +
+            '<img class="forecast-icon" src="' + iconUrl + '" alt="' + dayData.day.condition.text + '">' +
+            '<p class="forecast-temp">' + temp + 'Â°C</p>' +
+            '<div class="forecast-detail">' +
+                '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.59 4.59A2 2 0 1111 8H2m10.59 11.41A2 2 0 1014 16H2m15.73-8.27A2.5 2.5 0 1119.5 12H2"/></svg>' +
+                '<span>' + wind + ' km/h</span>' +
+            '</div>' +
+            '<div class="forecast-detail">' +
+                '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 21a8 8 0 004-14.93V3l-4 4-4-4v3.07A8 8 0 0012 21z"/></svg>' +
+                '<span>' + humid + '%</span>' +
+            '</div>';
+
+        forecastCards.appendChild(card);
+    }
+}
+
+
+// Change the background color based on weather
+function changeBackground(condition) {
+    // list of all weather classes to remove first
+    let allClasses = ["weather-clear", "weather-clouds", "weather-rain", "weather-drizzle",
+        "weather-thunderstorm", "weather-snow", "weather-mist", "weather-haze", "weather-fog"];
+
+    // first remove all existing weather classes
+    for (let i = 0; i < allClasses.length; i++) {
+        appBody.classList.remove(allClasses[i]);
+    }
+    bgOverlay.classList.remove("rain-overlay");
+
+    // Then add the right class based on condition
+    if (condition.includes("sunny") || condition.includes("clear")) {
+        appBody.classList.add("weather-clear");
+    } else if (condition.includes("cloud") || condition.includes("overcast")) {
+        appBody.classList.add("weather-clouds");
+    } else if (condition.includes("rain") || condition.includes("drizzle") || condition.includes("shower")) {
+        appBody.classList.add("weather-rain");
+        bgOverlay.classList.add("rain-overlay");
+    } else if (condition.includes("thunder")) {
+        appBody.classList.add("weather-thunderstorm");
+        bgOverlay.classList.add("rain-overlay");
+    } else if (condition.includes("snow") || condition.includes("sleet") || condition.includes("blizzard") || condition.includes("ice")) {
+        appBody.classList.add("weather-snow");
+    } else if (condition.includes("mist") || condition.includes("fog") || condition.includes("haze")) {
+        appBody.classList.add("weather-mist");
+    }
+}
+
+
+// Warning for extreme temp
+
+function checkExtremeTemp(tempInCelsius) {
+    // hide the alert
+    extremeAlert.classList.add("hidden");
+
+    let unitLabel = (currentUnit === "C") ? "Â°C" : "Â°F";
