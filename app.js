@@ -304,3 +304,95 @@ function checkExtremeTemp(tempInCelsius) {
     extremeAlert.classList.add("hidden");
 
     let unitLabel = (currentUnit === "C") ? "Â°C" : "Â°F";
+    let showTemp = tempInCelsius;
+    if (currentUnit === "F") {
+        showTemp = Math.round(tempInCelsius * 9 / 5 + 32);
+    } else {
+        showTemp = Math.round(tempInCelsius);
+    }
+
+    // show warning if temp is above 40 or below -10
+    if (tempInCelsius >= 40) {
+        extremeAlertText.textContent = "âš  Extreme Heat Warning! Current temperature is " + showTemp + unitLabel + ". Stay hydrated and avoid prolonged outdoor exposure.";
+        extremeAlert.classList.remove("hidden");
+    } else if (tempInCelsius <= -10) {
+        extremeAlertText.textContent = "â„ Extreme Cold Warning! Current temperature is " + showTemp + unitLabel + ". Bundle up and limit time outdoors.";
+        extremeAlert.classList.remove("hidden");
+    }
+}
+
+
+
+// Get the recently searched cities from loacl storage
+function getRecentCities() {
+    let stored = localStorage.getItem("skyscope_recent_cities");
+    if (stored) {
+        try {
+            return JSON.parse(stored);
+        } catch (e) {
+            return [];
+        }
+    }
+    return [];
+}
+
+function saveRecentCity(cityName) {
+    let cities = getRecentCities();
+
+    // filter the city if it is already there
+    let filtered = [];
+    for (let i = 0; i < cities.length; i++) {
+        if (cities[i].toLowerCase() !== cityName.toLowerCase()) {
+            filtered.push(cities[i]);
+        }
+    }
+    cities = filtered;
+
+    // add new city at the beginning
+    cities.unshift(cityName);
+
+    // keep only last 5
+    if (cities.length > 5) {
+        cities = cities.slice(0, 5);
+    }
+
+    localStorage.setItem("skyscope_recent_cities", JSON.stringify(cities));
+}
+
+function renderRecentDropdown() {
+    let cities = getRecentCities();
+    recentList.innerHTML = "";
+
+    if (cities.length === 0) {
+        recentDropdown.classList.add("hidden");
+        return;
+    }
+
+    for (let i = 0; i < cities.length; i++) {
+        let li = document.createElement("li");
+        li.innerHTML = '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>' +
+            '<span>' + cities[i] + '</span>';
+
+        // Get the correct city(closures)
+        (function(city) {
+            li.addEventListener("click", function() {
+                cityInput.value = city;
+                recentDropdown.classList.add("hidden");
+                handleSearch();
+            });
+        })(cities[i]);
+
+        recentList.appendChild(li);
+    }
+}
+
+function showRecentDropdown() {
+    let cities = getRecentCities();
+    if (cities.length === 0) return;
+
+    renderRecentDropdown();
+    recentDropdown.classList.remove("hidden");
+}
+
+function hideRecentDropdown() {
+    // To delay click
