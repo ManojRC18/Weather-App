@@ -1,4 +1,4 @@
-﻿// Initialize API key and base url
+// Initialize API key and base url
 let apiKey = "6970bfa2558f4bceaec155012261603";
 let baseUrl = "https://api.weatherapi.com/v1";
 
@@ -196,10 +196,10 @@ function displayCurrentWeather(data) {
     // show temperature based on selected unit(c/F)
     if (currentUnit === "C") {
         currentTemp.textContent = Math.round(current.temp_c);
-        currentUnitEl.textContent = "Â°C";
+        currentUnitEl.textContent = "°C";
     } else {
         currentTemp.textContent = Math.round(current.temp_f);
-        currentUnitEl.textContent = "Â°F";
+        currentUnitEl.textContent = "°F";
     }
 
     // weather description
@@ -207,9 +207,9 @@ function displayCurrentWeather(data) {
 
     // show details like humidity, wind, pressure
     if (currentUnit === "C") {
-        feelsLike.textContent = Math.round(current.feelslike_c) + "Â°C";
+        feelsLike.textContent = Math.round(current.feelslike_c) + "°C";
     } else {
-        feelsLike.textContent = Math.round(current.feelslike_f) + "Â°F";
+        feelsLike.textContent = Math.round(current.feelslike_f) + "°F";
     }
     humidityEl.textContent = current.humidity + "%";
     windSpeed.textContent = current.wind_kph + " km/h";
@@ -251,7 +251,7 @@ function displayForecast(data) {
             '<p class="day-name">' + dayName + '</p>' +
             '<p class="date-text">' + dateStr + '</p>' +
             '<img class="forecast-icon" src="' + iconUrl + '" alt="' + dayData.day.condition.text + '">' +
-            '<p class="forecast-temp">' + temp + 'Â°C</p>' +
+            '<p class="forecast-temp">' + temp + '°C</p>' +
             '<div class="forecast-detail">' +
                 '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.59 4.59A2 2 0 1111 8H2m10.59 11.41A2 2 0 1014 16H2m15.73-8.27A2.5 2.5 0 1119.5 12H2"/></svg>' +
                 '<span>' + wind + ' km/h</span>' +
@@ -303,7 +303,7 @@ function checkExtremeTemp(tempInCelsius) {
     // hide the alert
     extremeAlert.classList.add("hidden");
 
-    let unitLabel = (currentUnit === "C") ? "Â°C" : "Â°F";
+    let unitLabel = (currentUnit === "C") ? "°C" : "°F";
     let showTemp = tempInCelsius;
     if (currentUnit === "F") {
         showTemp = Math.round(tempInCelsius * 9 / 5 + 32);
@@ -313,10 +313,10 @@ function checkExtremeTemp(tempInCelsius) {
 
     // show warning if temp is above 40 or below -10
     if (tempInCelsius >= 40) {
-        extremeAlertText.textContent = "âš  Extreme Heat Warning! Current temperature is " + showTemp + unitLabel + ". Stay hydrated and avoid prolonged outdoor exposure.";
+        extremeAlertText.textContent = "⚠ Extreme Heat Warning! Current temperature is " + showTemp + unitLabel + ". Stay hydrated and avoid prolonged outdoor exposure.";
         extremeAlert.classList.remove("hidden");
     } else if (tempInCelsius <= -10) {
-        extremeAlertText.textContent = "â„ Extreme Cold Warning! Current temperature is " + showTemp + unitLabel + ". Bundle up and limit time outdoors.";
+        extremeAlertText.textContent = "❄ Extreme Cold Warning! Current temperature is " + showTemp + unitLabel + ". Bundle up and limit time outdoors.";
         extremeAlert.classList.remove("hidden");
     }
 }
@@ -396,3 +396,187 @@ function showRecentDropdown() {
 
 function hideRecentDropdown() {
     // To delay click
+    setTimeout(function() {
+        recentDropdown.classList.add("hidden");
+    }, 200);
+}
+
+
+// Temperature toggle functionality
+function toggleUnit() {
+    if (currentUnit === "C") {
+        currentUnit = "F";
+        unitSlider.style.left = "calc(50% - 2px)";
+        unitC.classList.remove("text-gray-900");
+        unitC.classList.add("text-white/60");
+        unitF.classList.remove("text-white/60");
+        unitF.classList.add("text-gray-900");
+    } else {
+        currentUnit = "C";
+        unitSlider.style.left = "2px";
+        unitF.classList.remove("text-gray-900");
+        unitF.classList.add("text-white/60");
+        unitC.classList.remove("text-white/60");
+        unitC.classList.add("text-gray-900");
+    }
+
+    // Now update the displayed temperature
+    if (savedWeatherData) {
+        updateTodayTemp();
+    }
+}
+
+// update just todays temp without calling API again
+function updateTodayTemp() {
+    if (!savedWeatherData) return;
+
+    let current = savedWeatherData.current;
+
+    if (currentUnit === "F") {
+        currentTemp.textContent = Math.round(current.temp_f);
+        currentUnitEl.textContent = "°F";
+        feelsLike.textContent = Math.round(current.feelslike_f) + "°F";
+    } else {
+        currentTemp.textContent = Math.round(current.temp_c);
+        currentUnitEl.textContent = "°C";
+        feelsLike.textContent = Math.round(current.feelslike_c) + "°C";
+    }
+
+    // also update the extreme temp alert
+    checkExtremeTemp(current.temp_c);
+}
+
+
+// Search functionality
+async function handleSearch() {
+    let city = validateCityInput();
+    if (!city) return;
+
+    setLoading(true);
+    extremeAlert.classList.add("hidden");
+
+    try {
+        let data = await fetchWeatherData(city);
+
+        displayCurrentWeather(data);
+        displayForecast(data);
+
+        // save to recent searches
+        saveRecentCity(data.location.name + ", " + data.location.country);
+
+        showToast("Weather loaded for " + data.location.name, "success", 3000);
+    } catch (error) {
+        showToast(error.message, "error");
+        if (!savedWeatherData) {
+            welcomeState.classList.remove("hidden");
+        }
+    } finally {
+        setLoading(false);
+    }
+}
+
+
+// Get wheather Functionality
+async function handleGeolocation() {
+    if (!navigator.geolocation) {
+        showToast("Geolocation is not supported by your browser.", "error");
+        return;
+    }
+
+    setLoading(true);
+    extremeAlert.classList.add("hidden");
+
+    try {
+        // get users loaction
+        let position = await new Promise(function(resolve, reject) {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+                enableHighAccuracy: true,
+                timeout: 10000,
+                maximumAge: 300000
+            });
+        });
+
+        let lat = position.coords.latitude;
+        let lon = position.coords.longitude;
+
+        // fetch weather using coordinates
+        let data = await fetchWeatherData(lat + "," + lon);
+
+        displayCurrentWeather(data);
+        displayForecast(data);
+
+        saveRecentCity(data.location.name + ", " + data.location.country);
+        showToast("Weather loaded for your location: " + data.location.name, "success", 3000);
+
+    } catch (error) {
+        // handle geolocation errors
+        if (error.code === 1) {
+            showToast("Location access denied. Please allow location permission in your browser settings.", "error");
+        } else if (error.code === 2) {
+            showToast("Unable to determine your location. Please try searching by city name.", "error");
+        } else if (error.code === 3) {
+            showToast("Location request timed out. Please try again.", "error");
+        } else {
+            showToast(error.message || "Failed to get location weather.", "error");
+        }
+
+        if (!savedWeatherData) {
+            welcomeState.classList.remove("hidden");
+        }
+    } finally {
+        setLoading(false);
+    }
+}
+
+
+// Event listeners
+searchBtn.addEventListener("click", handleSearch);
+
+// enter key to search
+cityInput.addEventListener("keydown", function(e) {
+    if (e.key === "Enter") {
+        recentDropdown.classList.add("hidden");
+        handleSearch();
+    }
+    if (e.key === "Escape") {
+        recentDropdown.classList.add("hidden");
+    }
+});
+
+// show/hide clear button when typing
+cityInput.addEventListener("input", function() {
+    if (cityInput.value.trim() === "") {
+        clearInputBtn.classList.add("hidden");
+    } else {
+        clearInputBtn.classList.remove("hidden");
+    }
+});
+
+// clear input
+clearInputBtn.addEventListener("click", function() {
+    cityInput.value = "";
+    clearInputBtn.classList.add("hidden");
+    cityInput.focus();
+});
+
+// show recent cities when input is focused
+cityInput.addEventListener("focus", showRecentDropdown);
+cityInput.addEventListener("blur", hideRecentDropdown);
+
+// current location button
+locationBtn.addEventListener("click", handleGeolocation);
+
+// unit toggle button
+unitToggle.addEventListener("click", toggleUnit);
+
+// close extreme alert banner
+closeAlertBtn.addEventListener("click", function() {
+    extremeAlert.classList.add("hidden");
+});
+
+// close dropdown when clicking outside
+document.addEventListener("click", function(e) {
+    if (!e.target.closest("#city-input") && !e.target.closest("#recent-dropdown")) {
+        recentDropdown.classList.add("hidden");
+    }
+});
